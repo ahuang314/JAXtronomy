@@ -1,5 +1,6 @@
 from jaxtronomy.Sampling.likelihood import Likelihood
 from jaxtronomy.Sampling.Samplers.optax import OptaxMinimizer
+from jaxtronomy.Sampling.Samplers.nuts import NUTS_Sampler
 from jaxtronomy.Sampling.sampler import Sampler
 
 from lenstronomy.Sampling.likelihood import Likelihood as Likelihood_lenstronomy
@@ -550,6 +551,66 @@ class FittingSequence(object):
         print("Final parameters:", kwargs_result)
 
         return kwargs_result
+    
+    def nuts(
+        self,
+        num_warmup,
+        num_samples,
+        total_num_batches,
+        chains_per_batch,
+        sigma_scale=1,
+        rng_seed=None,
+    ):
+        """Uses Optax L-BFGS gradient descent to find best-fit parameters.
+
+        :param num_warmup: int, number of warmup iterations per chain
+        :param num_samples: int, number of post-warmup iterations per chain
+        :param total_num_batches: int, total number of batches of chains to run
+        :param chains_per_batch: int, number of chains to run per batch. If computation is done on CPU,
+            each batch is parallelized over CPU cores, and the batch size should be equal to the number of
+            CPU cores you wish to use. If computation is done on single GPU, the batch is size is arbitrary
+            and should be adjusted for optimal GPU use.
+        :param sigma_scale: scales the standard deviation of the prior distribution
+        :param rng_seed: int, used to generate random initial starting point from the
+            prior distribution. If None, a random seed will be used.
+        """
+        if rng_seed is None:
+            rng_seed = int(np.random.uniform(0, 1) * 1000000)
+
+        param_class = self.param_class
+        likelihood_module = self.likelihood_class
+
+        # Coonverts kwargs to args for the mean, sigma, lower, and upper parameter values
+        kwargs_temp = self._updateManager.parameter_state
+        args_mean = param_class.kwargs2args(**kwargs_temp)
+
+        kwargs_sigma = self._updateManager.sigma_kwargs
+        args_sigma = param_class.kwargs2args(**kwargs_sigma) * sigma_scale
+
+        kwargs_lower = self._updateManager._lower_kwargs
+        args_lower = param_class.kwargs2args(*kwargs_lower)
+
+        kwargs_upper = self._updateManager._upper_kwargs
+        args_upper = param_class.kwargs2args(*kwargs_upper)
+
+
+        # Initialize the solver class
+        sampler = NUTS_Sampler(
+            logL_func=likelihood_module.logL,
+            args_mean=args_mean,
+            args_sigma=args_sigma,
+            args_lower=args_lower,
+            args_upper=args_upper,
+        )
+
+        # Runs the minimizer
+        samples = sampler.run(
+            rng_seed, num_warmup, num_samples, total_num_batches, chains_per_batch
+        )
+
+        # Print results
+
+        return samples
 
     def pso(
         self,
