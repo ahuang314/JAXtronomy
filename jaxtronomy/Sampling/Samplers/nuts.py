@@ -1,10 +1,10 @@
 __author__ = "ahuang314"
 
 import jax
+from jax import numpy as jnp
 import numpyro
 import numpyro.distributions as dist
 from numpyro.infer import MCMC, NUTS
-
 
 class NUTS_Sampler:
     """Posterior sampling using Numpyro's NUTS sampler."""
@@ -32,6 +32,7 @@ class NUTS_Sampler:
         self.dist = dist.TruncatedNormal(
             args_mean, args_sigma, low=args_lower, high=args_upper
         )
+        self.num_param = len(args_mean)
 
     def model(self):
         """Defines the Numpyro model, including the prior distribution of all arguments
@@ -40,40 +41,54 @@ class NUTS_Sampler:
         """
         args = numpyro.sample("args", self.dist)
         logL = self.logL(args)
-        numpyro.factor("logL", logL)
+        numpyro.factor("_logL", logL)
+        numpyro.deterministic("logL", logL)
 
-    def run(self, rng_seed, num_warmup, num_samples, total_num_batches, chains_per_batch):
+    def run(self, rng_seed, num_warmup, samples_per_chain, chains_per_batch, num_batches):
         """Runs the NUTS sampler.
         
         :param rng_seed: integer rng seed
         :param num_warmup: int, number of warmup iterations per chain
-        :param num_samples: int, number of post-warmup iterations per chain
-        :param total_num_batches: int, total number of batches of chains to run
-        :param chains_per_batch: int, number of chains to run per batch. If computation is done on CPU,
-            each batch is parallelized over CPU cores, and the batch size should be equal to the number of
-            CPU cores you wish to use. If computation is done on single GPU, the batch is size is arbitrary
-            and should be adjusted for optimal GPU use.
-        :return: List of samples for each batch
+        :param samples_per_chain: int, number of post-warmup iterations per chain
+        :param chains_per_batch: int, number of chains to run per batch.
+            On CPU: one chain per CPU core, chains_per_batch = number of cores you want to use.
+            On single GPU: equals the number of chains that are vectorized.
+        :param num_batches: int, total number of batches of chains to run, so that the total number of chains is
+            chains_per_batch * num_batches.
+        :return: tuple(samples, logL).
+            -samples: flattened array of all samples, with shape [total_samples, num_param] where the total
+                number of samples is num_samples * num_batches * chains_per_batch. Warmup samples are not included.
+            -logL: the corresponding logL for all samples
         """
 
         if jax.default_backend() == "gpu":
             chain_method = "vectorized"
         elif jax.default_backend() == "cpu":
             chain_method = "parallel"
-            if len(jax.devices(backend="cpu")) < chains_per_batch:
-                print("Number of cpu devices is less than the chain batch size. Automatically adjusting chain batch size to match the number of devices.")
-                chains_per_batch = len(jax.devices(backend="cpu"))
+            num_devices = len(jax.devices(backend="cpu"))
+            if num_devices < chains_per_batch:
+                print(f"Number of cpu devices {num_devices} is less than the desired chains per batch {chains_per_batch}. Automatically adjusting chain batch size to match the number of devices.")
+                chains_per_batch = num_devices
 
         if chains_per_batch == 1:
             chain_method = "sequential"
 
-        samples = []
+        total_num_samples = samples_per_chain * num_batches * chains_per_batch
+        samples = jnp.zeros((total_num_samples, self.num_param))
+        logL = jnp.zeros(total_num_samples)
+
         key = jax.random.key(rng_seed)
 
-        for _ in range(total_num_batches):
+        for i in range(num_batches):
             key, subkey = jax.random.split(key)
-            mcmc = MCMC(NUTS(self.model), num_warmup=num_warmup, num_samples=num_samples, num_chains=chains_per_batch, chain_method=chain_method)
+            mcmc = MCMC(NUTS(self.model), num_warmup=num_warmup, num_samples=samples_per_chain, num_chains=chains_per_batch, chain_method=chain_method)
             mcmc.run(subkey)
-            samples.append(mcmc.get_samples(group_by_chain=True))
 
-        return samples
+            output = mcmc.get_samples(group_by_chain=False)
+            i1 = i * samples_per_chain * chains_per_batch
+            i2 = (i + 1) * samples_per_chain * chains_per_batch
+            samples = samples.at[i1:i2].set(output["args"])
+            logL = logL.at[i1:i2].set(output["logL"])
+
+        print(mcmc.last_state)
+        return samples, logL

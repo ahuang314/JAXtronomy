@@ -234,6 +234,11 @@ class FittingSequence(object):
                 kwargs_result = self.optax(**kwargs)
                 self._updateManager.update_param_state(**kwargs_result)
                 chain_list.append([fitting_type, kwargs_result])
+            elif fitting_type == "NUTS":
+                mcmc_output = self.nuts(**kwargs)
+                kwargs_result = self._result_from_mcmc(mcmc_output)
+                self._updateManager.update_param_state(**kwargs_result)
+                chain_list.append(mcmc_output)
             else:
                 raise ValueError(
                     "fitting_sequence {} is not supported. Please use: 'PSO', 'SIMPLEX', 'optax', "
@@ -555,21 +560,21 @@ class FittingSequence(object):
     def nuts(
         self,
         num_warmup,
-        num_samples,
-        total_num_batches,
+        samples_per_chain,
         chains_per_batch,
+        num_batches,
         sigma_scale=1,
         rng_seed=None,
     ):
         """Uses Optax L-BFGS gradient descent to find best-fit parameters.
 
         :param num_warmup: int, number of warmup iterations per chain
-        :param num_samples: int, number of post-warmup iterations per chain
-        :param total_num_batches: int, total number of batches of chains to run
-        :param chains_per_batch: int, number of chains to run per batch. If computation is done on CPU,
-            each batch is parallelized over CPU cores, and the batch size should be equal to the number of
-            CPU cores you wish to use. If computation is done on single GPU, the batch is size is arbitrary
-            and should be adjusted for optimal GPU use.
+        :param samples_per_chain: int, number of post-warmup iterations per chain
+        :param chains_per_batch: int, number of chains to run per batch.
+            On CPU: equals the number of CPU cores to use; one chain per core.
+            On single GPU: equals the number of chains that are vectorized.
+        :param num_batches: int, total number of batches of chains to run, so that the total number of chains is
+            chains_per_batch * num_batches.
         :param sigma_scale: scales the standard deviation of the prior distribution
         :param rng_seed: int, used to generate random initial starting point from the
             prior distribution. If None, a random seed will be used.
@@ -578,6 +583,7 @@ class FittingSequence(object):
             rng_seed = int(np.random.uniform(0, 1) * 1000000)
 
         param_class = self.param_class
+        num_param, param_list = param_class.num_param()
         likelihood_module = self.likelihood_class
 
         # Coonverts kwargs to args for the mean, sigma, lower, and upper parameter values
@@ -604,13 +610,13 @@ class FittingSequence(object):
         )
 
         # Runs the minimizer
-        samples = sampler.run(
-            rng_seed, num_warmup, num_samples, total_num_batches, chains_per_batch
+        samples, logL_values = sampler.run(
+            rng_seed, num_warmup, samples_per_chain, chains_per_batch, num_batches
         )
 
         # Print results
 
-        return samples
+        return ["NUTS", samples, param_list, logL_values]
 
     def pso(
         self,
