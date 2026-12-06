@@ -73,6 +73,7 @@ class TestMultiPlane(object):
         )
         assert self.multiplane.T_ij_start == self.multiplane_ref.T_ij_start
         assert self.multiplane.T_ij_stop == self.multiplane_ref.T_ij_stop
+        assert self.multiplane.multi_plane_base.curvature == self.multiplane_ref.multi_plane_base.curvature
 
         npt.assert_array_equal(
             self.multiplane.multi_plane_base.T_z_list,
@@ -89,6 +90,10 @@ class TestMultiPlane(object):
         npt.assert_array_equal(
             self.multiplane.multi_plane_base.sorted_redshift_index,
             self.multiplane_ref.multi_plane_base.sorted_redshift_index,
+        )
+        npt.assert_array_equal(
+            self.multiplane.multi_plane_base.reduced2physical_factor,
+            self.multiplane_ref.multi_plane_base.reduced2physical_factor,
         )
 
         self.multiplane.model_info()
@@ -184,22 +189,22 @@ class TestMultiPlane(object):
                 cosmology_sampling=False,
                 cosmology_model="FlatwCDM",
             )
-        # warn that cosmo_interp and cosmology_sampling are True
-        with pytest.warns(UserWarning):
+        # cosmology_sampling is True
+        with pytest.raises(ValueError):
             MultiPlane(
                 z_source=z_source,
                 lens_model_list=lens_model_list,
                 lens_redshift_list=redshift_list,
                 z_interp_stop=4,
-                cosmo_interp=True,
+                cosmo_interp=False,
                 distance_ratio_sampling=False,
                 z_lens_convention=0.5,
                 cosmo=None,
                 cosmology_sampling=True,
                 cosmology_model="FlatLambdaCDM",
             )
-        # warn that distance_ratio_sampliing and cosmology_sampling are True
-        with pytest.warns(UserWarning):
+        # distance_ratio_sampliing is True
+        with pytest.raises(ValueError):
             MultiPlane(
                 z_source=z_source,
                 lens_model_list=lens_model_list,
@@ -209,7 +214,7 @@ class TestMultiPlane(object):
                 distance_ratio_sampling=True,
                 z_lens_convention=0.5,
                 cosmo=None,
-                cosmology_sampling=True,
+                cosmology_sampling=False,
                 cosmology_model="FlatLambdaCDM",
             )
 
