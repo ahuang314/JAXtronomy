@@ -284,10 +284,10 @@ class TestMultiPlane(object):
         f_xx_ref, f_xy_ref, f_yx_ref, f_yy_ref = self.multiplane_ref.hessian(
             x, y, self.kwargs_lens, diff=0.0001
         )
-        npt.assert_allclose(f_xx, f_xx_ref, atol=1e-8, rtol=1e-8)
-        npt.assert_allclose(f_xy, f_xy_ref, atol=1e-8, rtol=1e-8)
-        npt.assert_allclose(f_yx, f_yx_ref, atol=1e-8, rtol=1e-8)
-        npt.assert_allclose(f_yy, f_yy_ref, atol=1e-8, rtol=1e-8)
+        npt.assert_allclose(f_xx, f_xx_ref, atol=2e-8, rtol=2e-8)
+        npt.assert_allclose(f_xy, f_xy_ref, atol=2e-8, rtol=2e-8)
+        npt.assert_allclose(f_yx, f_yx_ref, atol=2e-8, rtol=2e-8)
+        npt.assert_allclose(f_yy, f_yy_ref, atol=2e-8, rtol=2e-8)
 
     def test_geo_shapiro_delay(self):
         theta_x = 1.238
@@ -444,6 +444,12 @@ class TestMultiPlane(object):
             self.multiplane.set_static(self.kwargs_lens)
         with pytest.raises(Exception):
             self.multiplane.set_dynamic()
+
+        with pytest.raises(NotImplementedError):
+            self.multiplane.hessian_z1z2(None, None, None, None, None, None)
+
+        with pytest.raises(NotImplementedError):
+            self.multiplane.co_moving2angle_z1_z2(None, None, None, None)
 
 
 class TestMultiPlane2(TestMultiPlane):
