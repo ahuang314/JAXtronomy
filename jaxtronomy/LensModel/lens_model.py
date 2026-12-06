@@ -187,6 +187,7 @@ class LensModel(object):
                         cosmo_interp=cosmo_interp,
                         z_interp_stop=z_interp_stop,
                         num_z_interp=num_z_interp,
+                        cosmology_sampling=cosmology_sampling,
                         distance_ratio_sampling=distance_ratio_sampling,
                         profile_kwargs_list=profile_kwargs_list,
                     )
