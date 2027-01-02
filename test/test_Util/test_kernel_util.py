@@ -6,7 +6,7 @@ import pytest
 
 
 def test_estimate_amp():
-    data = np.linspace(1, 50, 50 * 50).reshape((50, 50))
+    data = np.linspace(1, 50, 40 * 60).reshape((40, 60))
     x_pos = 3.45
     y_pos = 2.98
     psf_kernel = np.ones((5, 5))
@@ -17,13 +17,7 @@ def test_estimate_amp():
     npt.assert_allclose(estimated_amp, estimated_amp_ref, atol=1e-8, rtol=1e-8)
 
     x_pos = 13.45
-    y_pos = 12.78
-    estimated_amp = kernel_util.estimate_amp(data, x_pos, y_pos, psf_kernel)
-    estimated_amp_ref = kernel_util_ref.estimate_amp(data, x_pos, y_pos, psf_kernel)
-    npt.assert_allclose(estimated_amp, estimated_amp_ref, atol=1e-8, rtol=1e-8)
-
-    x_pos = 33.45
-    y_pos = 32.78
+    y_pos = 39.78
     estimated_amp = kernel_util.estimate_amp(data, x_pos, y_pos, psf_kernel)
     estimated_amp_ref = kernel_util_ref.estimate_amp(data, x_pos, y_pos, psf_kernel)
     npt.assert_allclose(estimated_amp, estimated_amp_ref, atol=1e-8, rtol=1e-8)

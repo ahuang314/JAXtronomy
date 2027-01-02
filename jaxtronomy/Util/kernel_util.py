@@ -13,7 +13,7 @@ def estimate_amp(data, x_pos, y_pos, psf_kernel):
     :param psf_kernel:
     :return:
     """
-    num_pix_x, num_pix_y = jnp.shape(data)
+    num_pix_y, num_pix_x = jnp.shape(data)
     x_int = (jnp.round(x_pos - 0.49999)).astype(int)
     y_int = (jnp.round(y_pos - 0.49999)).astype(int)
     # TODO: make amplitude estimate not susceptible to rounding effects on which pixels to chose to estimate the amplitude
@@ -23,20 +23,7 @@ def estimate_amp(data, x_pos, y_pos, psf_kernel):
     conditions = jnp.where(y_int <= 2, False, conditions)
     conditions = jnp.where(y_int >= num_pix_y - 2, False, conditions)
 
-    # This is the same as np.sum(data[y_int - 2: y_int + 3, x_int - 2: x_int + 3])
-    # But we have to do it this way since numpy slicing doesn't work unless the
-    # start and end indices are known at compile time
-    def body_fun(i, sum):
-        row_index = y_int - 2 + i
-
-        def body_fun2(j, sum):
-            col_index = x_int - 2 + j
-            sum += data.at[row_index, col_index].get()
-            return sum
-
-        return lax.fori_loop(0, 5, body_fun2, sum)
-
-    sum = lax.fori_loop(0, 5, body_fun, 0)
+    sum = jnp.sum(lax.dynamic_slice(data, start_indices=(y_int - 2, x_int - 2), slice_sizes=(5, 5)))
     mean_image = jnp.maximum(sum, 0)
 
     num = len(psf_kernel)
