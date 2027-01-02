@@ -376,12 +376,12 @@ class PointSource(object):
                 if self._fixed_magnification_list[i]:
                     ra_pos.append(x_pos)
                     dec_pos.append(y_pos)
-                    if with_amp:
-                        mag = self.image_amplitude(kwargs_ps, kwargs_lens, k=i)[0]
-                    else:
-                        mag = self._lens_model.magnification(x_pos, y_pos, kwargs_lens)
-                        mag = jnp.abs(mag)
-                    amp.append(jnp.asarray(mag))
+                    kwargs = kwargs_ps
+                    if not with_amp:
+                        kwargs = [
+                            {**kwargs_i, "source_amp": 1} for kwargs_i in kwargs_ps
+                        ]
+                    amp.append(self.image_amplitude(kwargs, kwargs_lens, k=i)[0])
                 else:
                     if with_amp:
                         mag = self.image_amplitude(kwargs_ps, kwargs_lens, k=i)[0]

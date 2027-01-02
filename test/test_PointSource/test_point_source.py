@@ -181,6 +181,19 @@ class TestPointSource(object):
             npt.assert_allclose(amp[i], amp_ref[i], atol=1e-8, rtol=1e-8)
         assert n == n_ref
 
+        ra_pos, dec_pos, amp, n = self.ps.linear_response_set(
+            self.kwargs_ps, self.kwargs_lens, with_amp=False
+        )
+        ra_pos_ref, dec_pos_ref, amp_ref, n_ref = self.ps_ref.linear_response_set(
+            self.kwargs_ps, self.kwargs_lens, with_amp=False
+        )
+        for i in range(len(ra_pos)):
+            print(f"testing point_source_type_list {i}")
+            npt.assert_allclose(ra_pos[i], ra_pos_ref[i], atol=1e-12, rtol=1e-12)
+            npt.assert_allclose(dec_pos[i], dec_pos_ref[i], atol=1e-12, rtol=1e-12)
+            npt.assert_allclose(amp[i], amp_ref[i], atol=1e-8, rtol=1e-8)
+        assert n == n_ref
+
     def test_update_linear(self):
         param = [1, 2, 3, 4, 5, 6, 7, 8]
         kwargs_ps1 = copy.deepcopy(self.kwargs_ps)
@@ -411,7 +424,7 @@ class TestPointSourcewithFrames(TestPointSource):
             lens_model=lensmodel,
             fixed_magnification_list=[False, False, True],
             index_lens_model_list=[[0], [1]],
-            point_source_frame_list=[[0, 0, 0], None, [1, 1, 1]],
+            point_source_frame_list=[[0, 0, 1], None, [0, 1, 1]],
         )
 
         lensmodel_ref = LensModel_ref(lens_model_list=lens_model_list)
@@ -420,7 +433,7 @@ class TestPointSourcewithFrames(TestPointSource):
             lens_model=lensmodel_ref,
             fixed_magnification_list=[False, False, True],
             index_lens_model_list=[[0], [1]],
-            point_source_frame_list=[[0, 0, 0], None, [1, 1, 1]],
+            point_source_frame_list=[[0, 0, 1], None, [0, 1, 1]],
         )
 
         kwargs_ps1 = {
