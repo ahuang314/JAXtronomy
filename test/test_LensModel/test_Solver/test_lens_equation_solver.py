@@ -25,27 +25,42 @@ class TestLensEquationSolver(object):
         pass
 
     def test_epl(self):
-        lens_model_list = ["EPL"]
-        lensModel = LensModel(lens_model_list)
-        lensModel_ref = LensModel_ref(lens_model_list)
+        lens_model_list = ["EPL", "SIS"]
+        lensModel = LensModel(
+            lens_model_list,
+            lens_redshift_list=[0.5, 1.0],
+            z_source=2.0,
+            multi_plane=True,
+        )
+        lensModel_ref = LensModel_ref(
+            lens_model_list,
+            lens_redshift_list=[0.5, 1.0],
+            z_source=2.0,
+            multi_plane=True,
+        )
         lensEquationSolver = LensEquationSolver(lensModel)
         lensEquationSolver_ref = LensEquationSolver_ref(lensModel_ref)
         min_distance = 0.04
         search_window = 2.5
-        gamma = 1.9
+
         kwargs_epl = {
-            "theta_E": 1.0,
-            "gamma": gamma,
+            "theta_E": 1.8,
+            "gamma": 1.9,
             "e1": 0.2,
             "e2": -0.03,
-            "center_x": 0.1,
-            "center_y": -0.1,
+            "center_x": 0.05,
+            "center_y": -0.05,
+        }
+        kwargs_sis = {
+            "theta_E": 1.2,
+            "center_x": -0.03,
+            "center_y": 0.07,
         }
 
-        kwargs_lens_list = [kwargs_epl]
+        kwargs_lens_list = [kwargs_epl, kwargs_sis]
 
-        sourcePos_x = -0.13
-        sourcePos_y = 0.15
+        sourcePos_x = -0.02
+        sourcePos_y = 0.01
         x_pos, y_pos = lensEquationSolver.image_position_from_source(
             sourcePos_x,
             sourcePos_y,
@@ -69,6 +84,7 @@ class TestLensEquationSolver(object):
             initial_guess_cut=True,
             magnification_limit=0.01,
         )
+        assert len(x_pos) > 0
         npt.assert_array_almost_equal(x_pos, x_pos_ref, decimal=8)
         npt.assert_array_almost_equal(y_pos, y_pos_ref, decimal=8)
 
